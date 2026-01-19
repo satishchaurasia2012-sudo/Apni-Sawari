@@ -1,0 +1,24 @@
+
+{
+  "short_name": "Apni Sawari",
+  "name": "Apni Sawari: Lead Transport Platform",
+  "description": "Bharat's leading platform for local transport leads and multi-vehicle booking.",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/1048/1048313.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/1048/1048313.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    }
+  ],
+  "start_url": ".",
+  "display": "standalone",
+  "theme_color": "#059669",
+  "background_color": "#f9fafb",
+  "orientation": "portrait"
+}

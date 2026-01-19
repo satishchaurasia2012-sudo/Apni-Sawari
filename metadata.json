@@ -1,0 +1,8 @@
+{
+  "name": "Apni Sawari",
+  "description": "Apni Sawari connects customers with local drivers for seamless transport. Features include lead locking, 20-minute confirmation logic, and multi-vehicle bulk booking.",
+  "requestFramePermissions": [
+    "geolocation",
+    "camera"
+  ]
+}

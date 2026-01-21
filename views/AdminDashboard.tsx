@@ -23,6 +23,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [showAddTeam, setShowAddTeam] = useState(false);
   const [newMember, setNewMember] = useState({ name: '', phone: '', role: UserRole.STAFF });
   const [now, setNow] = useState(Date.now());
+  const [topupUser, setTopupUser] = useState<User | null>(null);
+  const [topupAmount, setTopupAmount] = useState('500');
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 60000);
@@ -39,11 +41,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     approve: language === 'en' ? 'Approve' : 'मंजूरी दें',
     block: language === 'en' ? 'Block' : 'ब्लॉक करें',
     wallet: language === 'en' ? 'Wallet' : 'वॉलेट',
-    addCash: language === 'en' ? 'Add ₹100' : '₹100 जोड़ें',
+    addCash: language === 'en' ? 'Add Balance' : 'बैलेंस जोड़ें',
     delete: language === 'en' ? 'Delete' : 'हटाएं',
     addMember: language === 'en' ? 'Add Team Member' : 'टीम सदस्य जोड़ें',
     internalTeam: language === 'en' ? 'Internal Management Team' : 'आंतरिक प्रबंधन टीम',
+    revenue: language === 'en' ? 'Total Platform Revenue' : 'कुल प्लेटफ़ॉर्म कमाई',
+    stats: language === 'en' ? 'Stats' : 'आंकड़े',
   };
+
+  const totalRevenue = leads.reduce((sum, l) => {
+    const genFee = l.generationFee || 0;
+    const unlockFee = l.status !== LeadStatus.AVAILABLE ? (l.unlockFee || 0) : 0;
+    return sum + genFee + unlockFee;
+  }, 0);
 
   const updateGenerationFee = (vt: VehicleType, val: number) => {
     onUpdateConfig({
@@ -77,6 +87,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setShowAddTeam(false);
   };
 
+  const handleTopup = () => {
+    if (!topupUser) return;
+    const amount = parseInt(topupAmount);
+    if (isNaN(amount) || amount <= 0) {
+      alert('Enter valid amount');
+      return;
+    }
+    onUpdateUser({ ...topupUser, walletBalance: (topupUser.walletBalance || 0) + amount });
+    setTopupUser(null);
+    setTopupAmount('500');
+  };
+
   const handleReactivate = (lead: Lead) => {
     if (window.confirm(language === 'en' ? 'Re-activate this lead for other drivers?' : 'क्या इस लीड को दूसरे ड्राइवरों के लिए फिर से चालू करें?')) {
       onUpdateLead({ ...lead, status: LeadStatus.AVAILABLE, lockedBy: undefined, lockedAt: undefined });
@@ -106,6 +128,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   return (
     <div className="p-4 space-y-4 pb-20">
+      {/* Platform Overview */}
+      <div className="bg-emerald-900 text-white rounded-[32px] p-6 shadow-xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 p-4 opacity-10">
+          <svg className="w-24 h-24" fill="currentColor" viewBox="0 0 20 20"><path d="M2 11a1 1 0 011-1h2a1 1 0 011 1v5a1 1 0 01-1 1H3a1 1 0 01-1-1v-5zM8 7a1 1 0 011-1h2a1 1 0 011 1v9a1 1 0 01-1 1H9a1 1 0 01-1-1V7zM14 4a1 1 0 011-1h2a1 1 0 011 1v12a1 1 0 01-1 1h-2a1 1 0 01-1-1V4z" /></svg>
+        </div>
+        <p className="text-[10px] font-black uppercase tracking-[3px] opacity-60 mb-1">{t.revenue}</p>
+        <h2 className="text-4xl font-black">₹{totalRevenue.toLocaleString()}</h2>
+        <div className="flex gap-4 mt-4 text-[9px] font-bold uppercase tracking-widest opacity-80">
+          <span>{leads.length} Leads</span>
+          <span>•</span>
+          <span>{users.length} Users</span>
+        </div>
+      </div>
+
       <div className="flex bg-gray-200 p-1 rounded-2xl sticky top-0 z-10 shadow-sm">
         <button onClick={() => setActiveTab('settings')} className={`flex-1 py-2 rounded-xl text-[10px] font-bold transition-all ${activeTab === 'settings' ? 'bg-white shadow text-emerald-700' : 'text-gray-500'}`}>{t.settings}</button>
         <button onClick={() => setActiveTab('leads')} className={`flex-1 py-2 rounded-xl text-[10px] font-bold transition-all ${activeTab === 'leads' ? 'bg-white shadow text-emerald-700' : 'text-gray-500'}`}>{t.leads}</button>
@@ -157,7 +193,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
                 <div className="font-bold text-gray-800 text-xs">{lead.pickupArea} ➔ {lead.dropArea}</div>
                 <div className="flex justify-between text-[10px] text-gray-400 font-bold uppercase">
-                  <span>{VEHICLE_LABELS[lead.vehicleType][language]}</span>
+                  <span>{VEHICLE_LABELS[lead.vehicleType][language]} ({lead.quantity}x)</span>
+                  <span className="text-emerald-600">₹{lead.generationFee} Paid</span>
                 </div>
                 <div className="flex gap-2 pt-2 border-t border-gray-50">
                   <button onClick={() => { if(window.confirm('Delete Lead?')) onDeleteLead(lead.id)}} className="flex-1 py-2 text-red-500 text-[10px] font-bold border border-red-50 rounded-xl uppercase tracking-tighter">Remove</button>
@@ -186,15 +223,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                    </div>
                    <div className="text-right">
                       <p className="text-[8px] text-gray-400 font-bold uppercase">{t.wallet}</p>
-                      <p className="text-xs font-black text-gray-800">₹{user.walletBalance}</p>
+                      <p className="text-xs font-black text-emerald-700">₹{user.walletBalance}</p>
                    </div>
                  </div>
                  <div className="flex gap-2 pt-2 border-t border-gray-50">
+                    <button onClick={() => setTopupUser(user)} className="flex-1 py-2 text-[10px] font-bold bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center gap-1">
+                      <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M12 4v16m8-8H4" /></svg>
+                      {t.addCash}
+                    </button>
                     {user.role === UserRole.DRIVER && (
-                      <>
-                        <button onClick={() => onUpdateUser({...user, isApproved: !user.isApproved})} className={`flex-1 py-2 text-[10px] font-bold rounded-xl ${user.isApproved ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>{user.isApproved ? t.block : t.approve}</button>
-                        <button onClick={() => onUpdateUser({...user, walletBalance: user.walletBalance + 100})} className="flex-1 py-2 text-[10px] font-bold bg-emerald-50 text-emerald-600 rounded-xl">{t.addCash}</button>
-                      </>
+                      <button onClick={() => onUpdateUser({...user, isApproved: !user.isApproved})} className={`flex-1 py-2 text-[10px] font-bold rounded-xl ${user.isApproved ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'}`}>{user.isApproved ? t.block : t.approve}</button>
                     )}
                     <button onClick={() => { if(window.confirm('Delete User?')) onDeleteUser(user.id)}} className="flex-1 py-2 text-[10px] font-bold text-red-400 rounded-xl border border-red-50">Delete</button>
                  </div>
@@ -244,6 +282,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Manual Topup Modal */}
+      {topupUser && (
+        <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center p-6 backdrop-blur-sm">
+          <div className="bg-white w-full rounded-[40px] p-8 shadow-2xl animate-scaleIn">
+            <h3 className="text-xl font-black text-gray-900 mb-2">Adjust Balance</h3>
+            <p className="text-xs text-gray-400 mb-6 font-bold uppercase">User: {topupUser.name}</p>
+            <div className="space-y-4">
+               <div className="grid grid-cols-3 gap-2">
+                 {['100', '200', '500'].map(amt => (
+                   <button key={amt} onClick={() => setTopupAmount(amt)} className={`py-3 rounded-xl border-2 font-black ${topupAmount === amt ? 'bg-emerald-50 border-emerald-600 text-emerald-800' : 'bg-gray-50 border-gray-50 text-gray-400'}`}>₹{amt}</button>
+                 ))}
+               </div>
+               <input 
+                type="number" 
+                value={topupAmount} 
+                onChange={e => setTopupAmount(e.target.value)} 
+                className="w-full p-5 bg-gray-100 rounded-2xl outline-none font-black text-2xl text-center text-emerald-700" 
+                placeholder="0"
+               />
+               <p className="text-[10px] text-gray-400 text-center font-bold">This will increase the user's current balance (₹{topupUser.walletBalance})</p>
+            </div>
+            <div className="flex gap-3 mt-8">
+              <button onClick={() => setTopupUser(null)} className="flex-1 py-4 text-gray-400 font-bold uppercase text-xs">Cancel</button>
+              <button onClick={handleTopup} className="flex-2 bg-emerald-600 text-white py-4 px-8 rounded-2xl font-black uppercase text-xs shadow-lg shadow-emerald-100">Add Funds</button>
+            </div>
+          </div>
         </div>
       )}
     </div>
